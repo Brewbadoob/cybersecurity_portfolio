@@ -1,192 +1,169 @@
-# Metasploitable 2 Recon, Exploitation, and Remediation
+# Career Simulation 1: Building and Securing a Virtual Network
+
+**Role:** IT Subject Matter Expert (simulated)
+**Scenario:** A client needs an IT infrastructure upgrade but has a limited budget and no room for new physical hardware. The solution: replace planned hardware purchases with virtual machines, then document the environment and establish a security baseline.
+
+---
 
 ## Overview
 
-This lab was performed in my isolated cybersecurity home lab using Kali Linux and a Metasploitable 2 virtual machine.
+This project simulates a real-world small-business network build using VirtualBox. It covers environment setup, network troubleshooting, documentation, and an initial security assessment using industry-standard tools (`nmap`, `Wireshark`, `nmcli`, FTP).
 
-The purpose of the exercise was to practice the full vulnerability-assessment process:
-
-- Network reconnaissance
-- Service enumeration
-- Vulnerability research
-- Exploitation
-- Post-exploitation
-- Password auditing
-- Remediation
-- Verification
-
-> **Disclaimer:** This activity was performed only against systems that I own and intentionally configured as vulnerable for educational purposes.
+**Skills demonstrated:**
+- Linux virtual machine installation and network configuration (Netplan / NetworkManager)
+- Network troubleshooting and root cause analysis
+- User account management
+- File transfer protocols and their security implications
+- Port scanning and service enumeration (`nmap`)
+- Packet capture and analysis (`Wireshark`)
+- Writing security recommendations for a non-technical stakeholder
 
 ---
 
-## 1. Initial Reconnaissance
+## Network Architecture
 
-I began by scanning the Metasploitable 2 virtual machine with Nmap.
+The environment is split into three security zones behind a central firewall/router:
 
-The initial scan identified **23 open TCP ports**.
+| Zone | Subnet | Devices |
+|---|---|---|
+| Trusted | `192.168.0.0/24` | CEO Workstation, Kali (Trusted) |
+| DMZ | `10.200.0.8/29` | DNS Server, Web Server |
+| Untrusted | `172.30.0.0/24` | Kali (Untrusted) |
 
-This provided a starting point for determining which services were exposed and which ones might contain known vulnerabilities.
-
-### Tools Used
-
-- Kali Linux
-- Nmap
+All VM network adapters were configured as **Internal Network** in VirtualBox to keep the lab fully isolated from the internet and the host machine.
 
 ---
 
-## 2. Service Enumeration
+## Task 1 — Build the Virtual Network
 
-I performed service and version detection using Nmap:
+Imported and configured six VMs: Router/Firewall, DNS Server, Web Server, CEO Workstation, and two Kali Linux machines (one per trust zone). Verified correct boot order (Router/Firewall → DNS/Web → endpoints) was required for DHCP-dependent machines to receive valid addressing.
 
+---
+
+## Task 2 — Troubleshoot Website Access
+
+**Symptom:** `www.seclab.net` would not load in Firefox on the CEO Workstation.
+
+**Diagnosis process:**
+1. Checked current interface config: `ip a` showed a **statically assigned** address (`202.14.15.16/24`) completely outside the Trusted subnet.
+2. Confirmed the connection method with `nmcli con show`, which revealed the profile `netplan-enp0s3` was set to `ipv4.method: manual`.
+3. Inspected the generated Netplan YAML file to confirm the hardcoded IP, gateway, and DNS values.
+
+**Root cause:** The workstation's NIC had been manually configured with an address, gateway, and DNS server that didn't exist on this network, so it couldn't reach the router, DNS server, or web server at all.
+
+**Fix:**
 ```bash
-nmap -sV <TARGET-IP>
+sudo nmcli con mod "netplan-enp0s3" ipv4.method auto ipv4.addresses "" ipv4.gateway "" ipv4.dns ""
+sudo nmcli con up "netplan-enp0s3"
 ```
-
-This allowed me to identify the software and protocols running on the exposed ports.
-
-One of the services discovered was:
-
-```text
-Port: 21/tcp
-Service: FTP
-Software: vsftpd 2.3.4
-```
-
----
-
-## 3. Vulnerability Research
-
-After identifying the service version, I used SearchSploit to research known vulnerabilities affecting vsftpd 2.3.4.
-
-I discovered that this version is associated with a known backdoor vulnerability.
-
-I also inspected available exploit code to better understand how the vulnerability worked rather than executing an exploit without first reviewing it.
-
-Example:
-
+This switched the interface to DHCP so it could pull correct addressing from the router. A stale DNS entry persisted after the switch and was removed explicitly:
 ```bash
-searchsploit vsftpd 2.3.4
+sudo nmcli con mod "netplan-enp0s3" -ipv4.dns 202.14.15.1
 ```
 
-I then reviewed relevant exploit code using SearchSploit's inspection functionality.
+**Verification:** `ip a`, `ip route`, and `resolvectl status` confirmed correct addressing; `nslookup www.seclab.net` resolved successfully; the site loaded in Firefox.
+
+| | Before | After |
+|---|---|---|
+| IP Address | `202.14.15.16/24` | `192.168.0.22/24` |
+| Gateway | `202.14.15.1` | `192.168.0.1` |
+| DNS Server | `202.14.15.1` | `10.200.0.11` |
+
+**Why `nmcli` instead of editing the YAML directly:** the file is generated and managed by NetworkManager, so a direct edit could be silently overwritten. Using `nmcli` modifies the live configuration and persists correctly on reboot.
 
 ---
 
-## 4. Exploitation
+## Task 3 — Device Documentation
 
-Using Metasploit Framework, I configured the exploit for the vulnerable Metasploitable 2 machine.
+Documented OS, IP configuration, gateway, and DNS server for all three core machines using `ip a`, `ip route`, `cat /etc/resolv.conf` (or `resolvectl status`), and `cat /etc/os-release` (or `/etc/*release*` on older systems).
 
-After configuring the target and listener information, I executed the exploit.
+| | CEO Workstation | Web Server | DNS Server |
+|---|---|---|---|
+| OS | Ubuntu 24.04.3 LTS | Ubuntu 8.04 "Hardy" | Debian GNU/Linux 13 "Trixie" |
+| IP / Prefix | `192.168.0.22` /24 | `10.200.0.12` /29 | `10.200.0.11` /29 |
+| Gateway | `192.168.0.1` | `10.200.0.9` | `10.200.0.9` |
+| DNS Server | `10.200.0.11` | `10.200.0.11` | `10.0.2.3` |
 
-The exploit successfully created a Meterpreter session.
-
-I verified my privilege level using:
-
-```text
-getuid
-```
-
-The session returned root-level privileges, confirming that the vulnerability had been successfully exploited.
+Notable finding: the Web Server runs **Ubuntu 8.04**, released in 2008 and long past end-of-life, with no further security patches available — a major contributor to the findings in Task 6.
 
 ---
 
-## 5. Post-Exploitation
+## Task 4 — FTP File Transfer
 
-After confirming access, I performed additional post-exploitation testing within the lab environment.
-
-I used Metasploit's Linux password-hash gathering functionality to retrieve password-hash information from the compromised machine.
-
-The resulting data was saved for offline password auditing.
-
----
-
-## 6. Password Auditing
-
-I used **John the Ripper** to test the retrieved password hashes.
-
-Example commands included:
-
+Connected from the CEO Workstation to the Web Server via FTP using provided credentials and retrieved a security policy document:
 ```bash
-john --single hashes.txt
+ftp 10.200.0.12
+ls
+get Social-Media-Security-Policy
 ```
-
-and:
-
-```bash
-john --show hashes.txt
-```
-
-John successfully identified credentials associated with the intentionally vulnerable Metasploitable 2 system.
-
-Because Metasploitable 2 uses intentionally weak/default credentials, this result was expected.
+Transfer confirmed via the `226 Transfer complete` response.
 
 ---
 
-## 7. Remediation
+## Task 5 — User Account Creation
 
-After successfully demonstrating the vulnerability, I moved to the defensive portion of the lab.
-
-The vulnerable FTP service was being managed through **xinetd**.
-
-I disabled the vsftpd service so that FTP would no longer listen on TCP port 21.
-
-After making the change, I verified locally that port 21 was no longer listening.
-
-I then returned to Kali Linux and rescanned the target using Nmap.
-
-```bash
-nmap -sV -p 21 <TARGET-IP>
-```
-
-The rescan confirmed that the FTP service was no longer accessible.
-
-### Real-World Remediation
-
-In a production environment, simply disabling the service may not always be the preferred solution.
-
-Depending on business requirements, remediation could include:
-
-- Removing the vulnerable version of vsftpd
-- Upgrading to a supported and secure version
-- Disabling FTP entirely if it is unnecessary
-- Replacing FTP with a more secure file-transfer method
-- Restricting network access using firewall rules
-- Verifying remediation with a vulnerability scan
-
-Because my Metasploitable 2 VM is intentionally isolated from the Internet, disabling the vulnerable service was the most appropriate remediation for this lab.
+Created a new local user account on the Web Server with `adduser`, and verified the account's presence and configuration in `/etc/passwd`.
 
 ---
 
-## 8. Verification
+## Task 6 — Port Scanning (nmap)
 
-The final step was to verify that the remediation actually worked.
+Ran `nmap -sV` (service/version detection) against both the DNS and Web servers from the Untrusted Kali machine to establish a security baseline from an outside attacker's perspective.
 
-Verification was performed in two locations:
+**DNS Server — minimal, well-configured attack surface:**
 
-1. **Metasploitable 2:** Confirmed TCP port 21 was no longer listening.
-2. **Kali Linux:** Performed another Nmap scan and confirmed the FTP service was no longer exposed.
+| Port | State | Service | Version |
+|---|---|---|---|
+| 53/tcp | open | domain | ISC BIND 9.20.11 |
 
-This demonstrated that the remediation successfully removed the vulnerable network service from the attack surface.
+**Web Server — significant attack surface (22 open ports):**
+
+| Port | Service | Note |
+|---|---|---|
+| 21 | ftp | **filtered** by firewall |
+| 22 | ssh | outdated OpenSSH 4.7 |
+| 23 | telnet | unencrypted remote login |
+| 512/513/514 | rexec/rlogin | unencrypted remote access |
+| 1524 | bindshell | flagged by nmap as a **known backdoor root shell** |
+| 2121 | ftp | second FTP service, **not** blocked by the firewall |
+| 3306, 5432 | mysql, postgresql | databases reachable from the untrusted zone |
+| 5900 | vnc | legacy remote desktop protocol |
+| ... | | plus NFS, Samba, RPC, X11, IRC, and two additional web services |
+
+**Key insight:** port 21 was filtered, but a second FTP service on port 2121 was wide open — demonstrating that block-list-style firewall rules leave gaps. An allow-list approach (permit only what's needed, deny everything else) is more robust.
 
 ---
 
-## What I Learned
+## Task 7 — Packet Capture (Wireshark)
 
-This lab helped reinforce the importance of following the complete vulnerability-management lifecycle instead of stopping after exploitation.
+Captured an FTP session between the CEO Workstation and Web Server from the Trusted Kali machine, filtered on `ftp`.
 
-The exercise gave me hands-on experience with:
+**Finding:** FTP authentication is transmitted entirely in **clear text**. The capture showed both the `USER` and `PASS` commands with full credentials readable directly in the packet payload — concrete, visual proof that FTP provides no confidentiality for login credentials.
 
-- Network reconnaissance
-- Service enumeration
-- Vulnerability research
-- Reviewing exploit code
-- Metasploit Framework
-- Meterpreter
-- Linux privilege verification
-- Password-hash auditing
-- John the Ripper
-- Service configuration
-- Vulnerability remediation
-- Post-remediation verification
+---
 
-Most importantly, I practiced both the **offensive and defensive sides** of cybersecurity by identifying a vulnerability, demonstrating its impact, remediating it, and verifying that the remediation was effective.
+## Security Recommendations
+
+1. **Replace FTP with SFTP/FTPS** — credentials and file contents are currently transmitted unencrypted.
+2. **Upgrade or replace the Web Server** — the OS and nearly every installed service (vsFTPd, Apache, OpenSSH) are past end-of-life with known, unpatched vulnerabilities.
+3. **Close unnecessary ports** — the Web Server should expose only 80/443, with SSH access restricted to administrator source IPs.
+4. **Restrict database access** — MySQL and PostgreSQL should never be reachable from an untrusted network segment.
+5. **Move to allow-list firewall rules** — the current block-list approach left a secondary FTP port completely exposed.
+6. **Investigate and close port 1524 immediately** — nmap identified this as a known backdoor root shell signature; this warrants an incident-response-style review, not just a configuration fix.
+7. **Encrypt internal (Trusted-zone) traffic** — packet capture demonstrated that an internal actor can trivially sniff cleartext credentials even on the "safe" side of the firewall.
+
+---
+
+## Tools Used
+
+`VirtualBox` · `nmcli` / `Netplan` · `nmap` · `Wireshark` · `FTP` · `Linux CLI` (Ubuntu, Debian, Kali)
+
+---
+
+## Deliverables
+
+- 22-slide presentation documenting all tasks with screenshot evidence
+- Recorded walkthrough presentation
+- Recorded live demonstration of the resolved website access issue
+
+*Lab credentials and sensitive configuration values have been redacted from this writeup; they were provided as part of a closed training environment and are not reused anywhere else.*
