@@ -210,16 +210,7 @@ Switch-related next steps: design VLANs (management, home, lab) before any lab t
 
 Proposed division of labor: existing OptiPlex hosts the isolated offensive training environment; a new higher-RAM OptiPlex hosts defensive monitoring and enterprise identity services. Cross-host lab networking must be designed and verified before connecting vulnerable workloads. Keep management, home, and vulnerable networks appropriately separated. A second host is not yet part of the actual lab.
 
-## 8. Guidance for an AI assisting with this lab
 
-- Tailor instructions to a cybersecurity student developing practical, job-relevant skills.
-- Assume security exercises are restricted to the owner's authorized lab machines unless stated otherwise.
-- Preserve isolation of deliberately vulnerable systems; do not casually add an upstream gateway or expose services publicly.
-- Prefer clear, incremental commands, explanations of what they do, validation steps, and safe rollback/snapshot guidance.
-- Help convert exercises into professional GitHub Markdown write-ups with objectives, methodology, findings, remediation, verification, and lessons learned.
-- Distinguish verified completed work from recommendations and plans. Do not invent hardware upgrades, certifications, employment history, or project results.
-- Ask for current configuration or command output when needed; this profile may be outdated.
-
-## 9. Sharing note
+## 8. Sharing note
 
 Public version. Home network addresses are written as 192.168.X.y, lab addresses as 10.X.X.y, Tailscale addresses as 100.X.X.X, and real hostnames and device names have been replaced with generic names (pve-host, lab-switch). The 192.168.88.x addresses are MikroTik's published factory defaults. This file contains no passwords, credentials, public IP addresses, Tailscale account details, serial numbers, MAC addresses, ntfy topic names or access tokens.
