@@ -12,7 +12,7 @@ This document describes the last reported configuration, not a live inventory. P
 
 | Component | Last known configuration |
 |---|---|
-| Server | Dell OptiPlex 3040 SFF |
+| Server | Dell OptiPlex 3040 Micro (micro form factor) |
 | CPU | Intel Core i5-6500T, 4 cores / 4 threads |
 | RAM | 8 GB |
 | Storage | As of December 22, 2026 (`pvesm status`): local (dir) about 68 GB total, about 38 GB free; local-lvm (thin) about 141 GB total, about 112 GB free |
