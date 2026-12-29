@@ -20,10 +20,10 @@ I'm working toward an entry-level cybersecurity role, with a long-term goal of b
 
 | # | Project | Focus |
 |---|---|---|
-| 00 | [Proxmox Home Lab Setup](./Lab-00-Proxmox-Home-Lab-Setup.md) | Bare-metal hypervisor install, virtual networking, isolated attack lab (Kali + Metasploitable 2) |
+| 00 | [Proxmox Home Lab Setup](./Proxmox%20Cybersecurity%20Home%20Lab%20Setup.md) | Bare-metal hypervisor install, virtual networking, isolated attack lab (Kali + Metasploitable 2) |
 | 01 | [Metasploitable 2: vsftpd 2.3.4 Exploit & Remediation](./Lab-01-Metasploitable2-vsftpd-exploit.md) | Recon, exploitation, post-exploitation, password auditing, remediation, verification |
-| 02 | [Managed Switch Deployment & Hardening](./Lab-02-Managed-Switch-Hardening.md) | Firmware management, IP planning, management-plane access control, DHCP snooping, troubleshooting |
-| 03 | [Uptime Monitoring, Alerting & Security Control Validation](./Lab-03-Uptime-Kuma-Monitoring.md) | LXC containers, Docker, Uptime Kuma, push alerts, failure testing, Tailscale remote access |
+| 02 | [Managed Switch Deployment & Hardening](./Managed_Switch_Setup_Writeup%20%282%29.md) | Firmware management, IP planning, management-plane access control, DHCP snooping, troubleshooting |
+| 03 | [Uptime Monitoring, Alerting & Security Control Validation](./Uptime_Kuma_Monitoring_Writeup%20%281%29.md) | LXC containers, Docker, Uptime Kuma, push alerts, failure testing, Tailscale remote access |
 
 ### Coursework
 
@@ -33,7 +33,7 @@ I'm working toward an entry-level cybersecurity role, with a long-term goal of b
 
 ### Reference
 
-- [Home Lab Overview](./Homelab-Overview.md): the full hardware, network and project inventory for the lab
+- [Home Lab Overview](./Homelab_Profile_Public.md): the full hardware, network and project inventory for the lab
 
 ---
 
